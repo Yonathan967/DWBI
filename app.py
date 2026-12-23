@@ -1,52 +1,65 @@
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
 st.set_page_config(page_title="Dashboard Deteksi Dini Status Diabetes", page_icon="🩺", layout="wide")
 
+TEAL, ORANGE, RED, BIRU = "#0B3B4A", "#F5A623", "#DB5753", "#3D96A7"
 STATUS = ["Tidak Diabetes", "Prediabetes", "Diabetes"]
-WARNA = {"Tidak Diabetes": "#3D96A7", "Prediabetes": "#F5A623", "Diabetes": "#DB5753"}
+WARNA = [BIRU, ORANGE, RED]
 UMUR = ["< 40 tahun", "40 - 49 tahun", "50 - 59 tahun", "60+ tahun"]
 FITUR = ["age", "urea", "cr", "chol", "tg", "hdl", "ldl", "vldl", "bmi"]
-WAJIB = ["kelas_key", "status", "kelompok_umur", "gender", "treatment"] + FITUR
-INK = "#0B3B4A"
 
-st.markdown("""<style>
-.stApp{background:#EEF4F5}
-.block-container{max-width:1080px;padding:3.6rem 18px 40px}
-[data-testid=stAppDeployButton],.stAppDeployButton{display:none}
-header[data-testid=stHeader]{background:transparent}
-section[data-testid=stSidebar]{display:none}
-.stApp label,.stApp p{color:#0B3B4A}
-.hd{font-size:26px;font-weight:700;color:#0B3B4A;border-bottom:4px solid #F5A623;padding-bottom:10px;margin:0 0 4px}
-.sub{color:#5A6B72;margin:8px 0 14px;line-height:1.6}
-.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px;margin:6px 0 22px}
-.k{background:#fff;border:1px solid #D3DEE1;border-left:4px solid #F5A623;border-radius:6px;padding:12px 14px}
-.k b{display:block;font-size:30px;line-height:1.15;color:#0B3B4A}
-.k span{font-size:13px;color:#5A6B72}
-.k small{display:block;font-size:12px;color:#5A6B72;margin-top:4px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;margin-bottom:14px}
-.box{background:#fff;border:1px solid #D3DEE1;border-radius:6px;padding:14px 16px;color:#0B3B4A}
-.box h2{font-size:15px;margin:0 0 12px;padding:0;color:#0B3B4A}
-.wide{grid-column:1/-1}
-.r{display:grid;grid-template-columns:150px 1fr 90px;gap:8px;align-items:center;margin:7px 0;font-size:13px;color:#0B3B4A}
-.r .t{background:#D3DEE1;border-radius:3px;height:16px;overflow:hidden}
-.r .t i{display:block;height:100%;border-radius:3px}
-.r em{font-style:normal;text-align:right}
-.sc{overflow-x:auto}
-.box table{border-collapse:collapse;width:100%;font-size:13px}
-.box th,.box td{border:1px solid #D3DEE1;padding:7px 10px;text-align:center;color:#0B3B4A}
-.box th{background:#0B3B4A;color:#fff}
-.box td.h{background:rgba(245,166,35,.28);font-weight:700}
-.note{font-size:12.5px;color:#5A6B72;margin-top:10px;line-height:1.6}
-.info{background:#EEF4F5;border-left:4px solid #F5A623;border-radius:4px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.6}
+st.markdown(f"""<style>
+:root{{--teal:{TEAL};--orange:{ORANGE};--surface:#FFFFFF;--muted:#73878E}}
+.stApp{{background:linear-gradient(135deg,#F4F8F8 0%,#EDF4F5 55%,#F8FAF9 100%);font-family:"Segoe UI",Inter,-apple-system,BlinkMacSystemFont,sans-serif}}
+.block-container{{padding-top:2.2rem;padding-bottom:3rem;max-width:1240px}}
+[data-testid=stAppDeployButton],.stAppDeployButton,[data-testid=stToolbar],footer{{display:none}}
+header[data-testid=stHeader]{{background:transparent;height:0}}
+.stApp h1,.stApp h2,.stApp h3,.stApp p,.stApp label,.stApp li{{color:{TEAL}}}
+section[data-testid=stSidebar]{{background:rgba(255,255,255,.96);border-right:1px solid #DDE8EA}}
+section[data-testid=stSidebar] > div{{padding-top:1.4rem}}
+.sidebar-brand{{margin:0 0 22px;padding:16px;border-radius:16px;background:linear-gradient(135deg,{TEAL},#176777);color:white;box-shadow:0 10px 24px rgba(11,59,74,.16)}}
+.sidebar-brand strong{{display:block;font-size:1.05rem;color:white}}
+.sidebar-brand span{{display:block;margin-top:4px;font-size:.78rem;color:#D9ECEF}}
+.sidebar-label{{font-size:.72rem;text-transform:uppercase;letter-spacing:.12em;color:#789096;font-weight:800;margin:0 0 8px}}
+.hd{{position:relative;overflow:hidden;border:1px solid #DFEAE9;border-radius:20px;padding:24px 28px;margin-bottom:20px;background:rgba(255,255,255,.92);box-shadow:0 10px 30px rgba(11,59,74,.07)}}
+.hd:after{{content:"";position:absolute;right:-55px;top:-75px;width:210px;height:210px;border-radius:50%;background:linear-gradient(135deg,rgba(61,150,167,.18),rgba(245,166,35,.12))}}
+.hd h1{{position:relative;z-index:1;font-size:2.15rem;letter-spacing:-.035em;margin:0;padding:0;font-weight:800}}
+.hd p{{position:relative;z-index:1;margin:7px 0 0;color:#657C82;font-size:.92rem}}
+.k{{position:relative;overflow:hidden;background:#fff;border:1px solid #E3ECEC;border-radius:16px;padding:17px 18px 16px;
+   box-shadow:0 8px 22px rgba(11,59,74,.06);min-height:138px;transition:transform .18s ease,box-shadow .18s ease}}
+.k:before{{content:"";position:absolute;left:0;top:0;width:100%;height:4px;background:var(--accent,{ORANGE})}}
+.k:hover{{transform:translateY(-3px);box-shadow:0 13px 28px rgba(11,59,74,.10)}}
+.k span{{display:block;font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.035em;color:#71858A;line-height:1.35}}
+.k b{{display:block;font-size:2rem;letter-spacing:-.03em;line-height:1.15;color:{TEAL};margin-top:9px}}
+.k small{{display:block;font-size:.78rem;color:#7B8C90;margin-top:5px}}
+.sec{{display:flex;align-items:center;gap:9px;font-size:1.02rem;font-weight:800;color:{TEAL};margin:26px 0 10px}}
+.sec:before{{content:"";width:4px;height:18px;border-radius:99px;background:{ORANGE}}}
+.cat{{font-size:.82rem;color:#75898D;margin:-2px 0 10px}}
+.info{{background:linear-gradient(135deg,#FFFFFF,#F7FBFB);border:1px solid #DFEAE9;border-left:5px solid {ORANGE};border-radius:15px;padding:16px 18px;margin:6px 0 14px;box-shadow:0 7px 20px rgba(11,59,74,.05);color:{TEAL};line-height:1.65}}
+.stTabs [data-baseweb="tab-list"]{{gap:8px;background:#EAF1F1;padding:5px;border-radius:14px}}
+.stTabs [data-baseweb="tab"]{{height:auto;padding:10px 16px;border-radius:10px;color:#668087}}
+.stTabs [aria-selected="true"]{{background:white;color:{TEAL}!important;box-shadow:0 3px 12px rgba(11,59,74,.08)}}
+.stTabs [data-baseweb="tab-highlight"]{{display:none}}
+.stTabs [data-baseweb="tab-border"]{{display:none}}
+[data-testid=stVerticalBlock]{{gap:.7rem}}
+.stAlert{{border-radius:12px;border:none}}
+div[data-testid=stFileUploader]{{border-radius:14px}}
+[data-testid=stDataFrame],[data-testid=stArrowVegaLiteChart]{{background:white;border:1px solid #E4ECEC;border-radius:16px;padding:8px;box-shadow:0 6px 18px rgba(11,59,74,.04)}}
+div[data-baseweb=select] > div{{border-radius:10px!important;border-color:#D5E2E3!important;background:white!important}}
+section[data-testid=stSidebar] .stButton button{{border-radius:10px}}
 </style>""", unsafe_allow_html=True)
 
 
 @st.cache_data
 def baca(sumber):
     return pd.read_csv(sumber, na_values=["NULL"])
+
+
+WAJIB = ["kelas_key", "status", "kelompok_umur", "gender", "treatment"] + FITUR
 
 
 def muat():
@@ -93,38 +106,69 @@ def model_rf(d):
     return f1, confusion_matrix(y, p, labels=[1, 2, 3])
 
 
-def koma(x, desimal=0):
-    return f"{x:,.{desimal}f}".replace(",", "_").replace(".", ",").replace("_", ".")
+def koma(teks):
+    return str(teks).replace(".", ",")
 
 
 def persen(x):
-    return koma(x * 100, 1) + "%"
+    return koma(f"{x * 100:.1f}%")
 
 
-def kartu(judul, nilai, ket):
-    return f'<div class="k"><span>{judul}</span><b>{nilai}</b><small>{ket}</small></div>'
+def kartu(judul, nilai, ket, warna=ORANGE):
+    return (f'<div class="k" style="--accent:{warna}"><span>{judul}</span>'
+            f'<b>{nilai}</b><small>{ket}</small></div>')
 
 
-def batang(baris, mx):
-    return "".join(f'<div class="r"><span>{l}</span><div class="t"><i style="width:{(v / mx * 100 if mx else 0):.1f}%;background:{w}"></i></div><em>{t}</em></div>'
-                   for l, v, t, w in baris)
+def baris(daftar):
+    for kol, isi in zip(st.columns(len(daftar)), daftar):
+        kol.markdown(kartu(*isi), unsafe_allow_html=True)
 
 
-def kotak(judul, isi, lebar=False):
-    return f'<div class="box{" wide" if lebar else ""}"><h2>{judul}</h2>{isi}</div>'
+def batang(df, x, y, label, horizontal=False, warna=None, tinggi=280):
+    lebar = df[y].max() * 1.3 if len(df) and df[y].max() > 0 else 1
+    skala = alt.Scale(domain=[0, lebar])
+    if horizontal:
+        b = alt.Chart(df).encode(y=alt.Y(f"{x}:N", sort=None, title=None, axis=alt.Axis(labelLimit=260)))
+        mark, kx = b.mark_bar(), alt.X(f"{y}:Q", title=None, scale=skala, axis=None)
+        teks = b.mark_text(align="left", dx=5, color=TEAL, fontWeight="bold", fontSize=14).encode(x=kx, text=f"{label}:N")
+    else:
+        b = alt.Chart(df).encode(x=alt.X(f"{x}:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)))
+        mark, kx = b.mark_bar(), alt.Y(f"{y}:Q", title=None, scale=skala, axis=None)
+        teks = b.mark_text(dy=-8, color=TEAL, fontWeight="bold", fontSize=14).encode(y=kx, text=f"{label}:N")
+    enc = {("y" if not horizontal else "x"): kx}
+    if warna:
+        enc["color"] = alt.Color(f"{x}:N", scale=alt.Scale(domain=STATUS, range=WARNA), legend=None)
+    else:
+        enc["color"] = alt.value(TEAL)
+    return (mark.encode(**enc) + teks).properties(height=tinggi).configure(
+        background="#FFFFFF",
+        padding={"left": 8, "top": 8, "right": 8, "bottom": 8},
+        font="Segoe UI"
+    ).configure_view(strokeWidth=0).configure_axis(
+        labelFontSize=13,
+        labelColor="#668087",
+        titleColor="#668087",
+        grid=False,
+        domain=False,
+        ticks=False
+    )
 
 
 d = muat()
 total = len(d)
 
-st.markdown('<div class="hd">Dashboard Deteksi Dini Status Diabetes Pasien</div>'
-            f'<p class="sub">Sumber: fact_pemeriksaan di data warehouse dw_diabetes ({total} data pemeriksaan).</p>',
+st.markdown(f'<div class="hd"><h1>Deteksi Dini Status Diabetes</h1>'
+            f'<p>Dashboard analitik pasien &nbsp;•&nbsp; {total} data pemeriksaan tersedia</p></div>',
             unsafe_allow_html=True)
 
-c1, c2, c3 = st.columns(3)
-u = c1.selectbox("Kelompok usia", ["Semua"] + UMUR)
-g = c2.selectbox("Jenis kelamin", ["Semua"] + sorted(d["gender"].dropna().unique()))
-s = c3.selectbox("Status", ["Semua"] + STATUS)
+with st.sidebar:
+    st.markdown('<div class="sidebar-brand"><strong>DWBI Health Analytics</strong><span>Monitoring & prediksi diabetes</span></div>',
+                unsafe_allow_html=True)
+    st.markdown('<div class="sidebar-label">Filter dashboard</div>', unsafe_allow_html=True)
+    u = st.selectbox("Kelompok usia", ["Semua"] + UMUR)
+    g = st.selectbox("Jenis kelamin", ["Semua"] + sorted(d["gender"].dropna().unique()))
+    s = st.selectbox("Status", ["Semua"] + STATUS)
+    st.caption("Semua kartu dan grafik mengikuti filter, kecuali bagian prediksi.")
 
 f = d.copy()
 if u != "Semua":
@@ -133,63 +177,91 @@ if g != "Semua":
     f = f[f["gender"] == g]
 if s != "Semua":
     f = f[f["status"] == s]
-if f.empty:
-    st.warning("Tidak ada pasien pada kombinasi filter ini. Ubah salah satu filter.")
-    st.stop()
 dm = f[f["kelas_key"] == 3]
-n, nd = len(f), len(dm)
 
-st.markdown(f'<p class="sub">Menampilkan <b>{n}</b> pasien ({persen(n / total)} dari {total}) &middot; '
-            f'rata-rata HbA1c {koma(f["hba1c"].mean(), 2)} &middot; rata-rata BMI {koma(f["bmi"].mean(), 1)} kg/m&sup2; '
-            f'&middot; rata-rata usia {koma(f["age"].mean(), 1)} tahun</p>', unsafe_allow_html=True)
+tab1, tab2, tab3 = st.tabs(["Ringkasan dan KPI", "Profil pasien", "Prediksi (KPI 6)"])
 
-ada = nd > 0
-kpi = [("KPI 1. Rata-rata HbA1c pasien diabetes", koma(dm["hba1c"].mean(), 2) if ada else "-", f"dari {koma(nd)} pasien diabetes"),
-       ("KPI 2. Diabetes terkontrol", persen((dm["hba1c"] < 7).mean()) if ada else "-", "HbA1c di bawah 7"),
-       ("KPI 3. Diabetes kontrol buruk", persen((dm["hba1c"] > 9).mean()) if ada else "-", "HbA1c di atas 9"),
-       ("KPI 4. Tingkat prediabetes", persen((f["kelas_key"] == 2).mean()), f"dari {koma(n)} pasien"),
-       ("KPI 5. Obesitas pasien diabetes", persen((dm["bmi"] >= 30).mean()) if ada else "-", "BMI 30 ke atas")]
-st.markdown('<div class="kpi">' + "".join(kartu(*k) for k in kpi) + "</div>", unsafe_allow_html=True)
-if not ada:
-    st.markdown('<p class="note">Tidak ada pasien diabetes pada filter ini, jadi KPI 1, 2, 3, dan 5 (yang hanya dihitung '
-                'untuk pasien diabetes) tidak bisa dihitung.</p>', unsafe_allow_html=True)
+with tab1:
+    st.markdown('<div class="sec">Pasien sesuai filter</div>', unsafe_allow_html=True)
+    if len(f):
+        baris([("Jumlah pasien", f"{len(f)}", f"{persen(len(f) / total)} dari seluruh {total} pasien", TEAL),
+               ("Rata-rata HbA1c", koma(f"{f['hba1c'].mean():.2f}"), "semua pasien pada filter ini", TEAL),
+               ("Rata-rata BMI", koma(f"{f['bmi'].mean():.1f}"), "semua pasien pada filter ini", TEAL),
+               ("Rata-rata usia", koma(f"{f['age'].mean():.1f}") + " tahun", "semua pasien pada filter ini", TEAL)])
+    else:
+        st.warning("Tidak ada pasien pada kombinasi filter ini. Ubah salah satu filter.")
 
-cs = [(x, int((f["status"] == x).sum())) for x in STATUS]
-b1 = batang([(x, v, f"{koma(v)} ({persen(v / n)})", WARNA[x]) for x, v in cs], max(v for _, v in cs))
+    st.markdown('<div class="sec">Lima KPI kontrol diabetes</div>', unsafe_allow_html=True)
+    n = len(dm)
+    ada = n > 0
+    baris([("KPI 1. Rata-rata HbA1c pasien diabetes", koma(f"{dm['hba1c'].mean():.2f}") if ada else "-", f"dari {n} pasien diabetes"),
+           ("KPI 2. Diabetes terkontrol", persen((dm["hba1c"] < 7).mean()) if ada else "-", "HbA1c di bawah 7"),
+           ("KPI 3. Diabetes kontrol buruk", persen((dm["hba1c"] > 9).mean()) if ada else "-", "HbA1c di atas 9"),
+           ("KPI 4. Tingkat prediabetes", persen((f["kelas_key"] == 2).mean()) if len(f) else "-", f"dari {len(f)} pasien"),
+           ("KPI 5. Obesitas pasien diabetes", persen((dm["bmi"] >= 30).mean()) if ada else "-", "BMI 30 ke atas")])
+    if not ada:
+        st.markdown('<p class="cat">Tidak ada pasien diabetes pada filter ini, jadi KPI 1, 2, 3, dan 5 '
+                    '(yang hanya dihitung untuk pasien diabetes) tidak bisa dihitung. KPI 4 tetap tampil.</p>',
+                    unsafe_allow_html=True)
+    else:
+        st.markdown('<p class="cat">KPI 1, 2, 3, dan 5 dihitung dari pasien diabetes. KPI 4 dari semua pasien pada filter.</p>',
+                    unsafe_allow_html=True)
 
-grup, nama = (f, f"pasien {s}") if s in ("Tidak Diabetes", "Prediabetes") else (dm, "pasien diabetes")
-hu = grup.groupby("kelompok_umur")["hba1c"].agg(["mean", "size"]).reindex(UMUR)
-b2 = batang([(x, 0 if pd.isna(r["mean"]) else r["mean"], "-" if pd.isna(r["mean"]) else koma(r["mean"], 2), INK)
-             for x, r in hu.iterrows()], max(11, hu["mean"].max() if hu["mean"].notna().any() else 11))
+    st.markdown('<div class="sec">Jumlah pasien per status</div>', unsafe_allow_html=True)
+    cs = f["status"].value_counts().reindex(STATUS).fillna(0).astype(int).rename_axis("status").reset_index(name="jumlah")
+    cs["label"] = [f"{r.jumlah} ({persen(r.jumlah / len(f)) if len(f) else '0,0%'})" for r in cs.itertuples()]
+    st.altair_chart(batang(cs, "status", "jumlah", "label", horizontal=True, warna=True, tinggi=170), width="stretch")
 
-tr = f["treatment"].value_counts()
-b3 = batang([(t, v, koma(v), INK) for t, v in tr.items()], max(1, tr.max()))
+with tab2:
+    a, b = st.columns(2)
+    with a:
+        grup, nama = (f, f"pasien {s}") if s in ("Tidak Diabetes", "Prediabetes") else (dm, "pasien diabetes")
+        st.markdown(f'<div class="sec">Rata-rata HbA1c {nama} per kelompok usia</div>', unsafe_allow_html=True)
+        hu = grup.groupby("kelompok_umur")["hba1c"].mean().reindex(UMUR).dropna().rename("hba1c").reset_index()
+        if len(hu):
+            hu["label"] = [koma(f"{v:.2f}") for v in hu["hba1c"]]
+            st.altair_chart(batang(hu, "kelompok_umur", "hba1c", "label"), width="stretch")
+        else:
+            st.info("Tidak ada data pada filter ini.")
+    with b:
+        st.markdown('<div class="sec">Jumlah pasien per paket penanganan</div>', unsafe_allow_html=True)
+        tr = f["treatment"].value_counts().rename_axis("treatment").reset_index(name="jumlah")
+        if len(tr):
+            tr["label"] = tr["jumlah"].astype(str)
+            st.altair_chart(batang(tr, "treatment", "jumlah", "label", horizontal=True), width="stretch")
+        else:
+            st.info("Tidak ada data pada filter ini.")
+    st.markdown('<div class="sec">Jumlah pasien per kelompok usia</div>', unsafe_allow_html=True)
+    ku = f["kelompok_umur"].value_counts().reindex(UMUR).fillna(0).astype(int).rename_axis("usia").reset_index(name="jumlah")
+    ku["label"] = ku["jumlah"].astype(str)
+    st.altair_chart(batang(ku, "usia", "jumlah", "label", tinggi=220), width="stretch")
 
-st.markdown('<div class="grid">'
-            + kotak("Jumlah pasien per status", b1)
-            + kotak(f"Rata-rata HbA1c {nama} per kelompok usia", b2)
-            + kotak("Jumlah pasien per paket penanganan", b3, lebar=True) + "</div>", unsafe_allow_html=True)
-
-with st.spinner("Melatih model, sekitar satu menit saat pertama kali dibuka..."):
-    f1, cm = model_rf(d)
-
-tabel = ("<tr><th>Status asli \\ Tebakan model</th>" + "".join(f"<th>{x}</th>" for x in STATUS) + "<th>Recall</th></tr>"
-         + "".join(f"<tr><th>{STATUS[i]}</th>"
-                   + "".join(f'<td class="{"h" if i == j else ""}">{cm[i, j]}</td>' for j in range(3))
-                   + f"<td>{persen(cm[i, i] / cm[i].sum())}</td></tr>" for i in range(3)))
-info = ('<div class="info"><b>Apa itu KPI 6?</b> KPI 1 sampai 5 menghitung kondisi pasien yang sudah ada di data. '
-        'KPI 6 mengukur <b>seberapa baik model komputer menebak status pasien</b> (Tidak Diabetes, Prediabetes, atau Diabetes) '
-        'hanya dari usia, BMI, dan hasil lab selain HbA1c. Cara ujinya: model belajar dari sebagian pasien, lalu menebak '
-        'pasien lain yang belum pernah dilihatnya, dan tebakannya dicocokkan dengan status aslinya.</div>')
-catatan = (f'<p class="note"><b>Cara membaca:</b> setiap baris adalah status asli pasien dan setiap kolom adalah tebakan model; '
-           f'sel yang disorot oranye adalah tebakan yang benar. Recall adalah persentase pasien di kelas itu yang berhasil dikenali. '
-           f'Contoh: dari {cm[1].sum()} pasien Prediabetes, model mengenali {cm[1, 1]}, salah menebak {cm[1, 0]} sebagai '
-           f'Tidak Diabetes dan {cm[1, 2]} sebagai Diabetes.<br>Skor keseluruhan (macro-F1) Random Forest tanpa HbA1c: '
-           f'<b>{koma(f1, 2)}</b> dari maksimum 1,00; menebak asal "Diabetes" untuk semua pasien hanya 0,30. '
-           f'Matriks berasal dari satu putaran validasi silang 5 lipatan dan tidak terpengaruh filter. '
-           f'Model hanya alat bantu skrining, bukan pengganti diagnosis dokter.</p>')
-st.markdown('<div class="grid">' + kotak("Prediksi status pasien (KPI 6)", info + f'<div class="sc"><table>{tabel}</table></div>' + catatan, lebar=True)
-            + "</div>", unsafe_allow_html=True)
-st.markdown('<p class="note">KPI 1, 2, 3, dan 5 dihitung dari pasien diabetes. KPI 4 dihitung dari semua pasien pada filter yang dipilih. '
-            'Terkontrol: HbA1c di bawah 7. Kontrol buruk: HbA1c di atas 9. Obesitas: BMI 30 ke atas (kg/m&sup2;).</p>',
-            unsafe_allow_html=True)
+with tab3:
+    st.markdown('<div class="info"><b>Apa itu KPI 6?</b><br>KPI 1 sampai 5 menghitung kondisi pasien yang sudah ada di data. '
+                'KPI 6 mengukur <b>seberapa baik model komputer menebak status pasien</b> (Tidak Diabetes, Prediabetes, atau Diabetes) '
+                'hanya dari usia, BMI, dan hasil lab selain HbA1c. Cara mengujinya: model belajar dari sebagian pasien, lalu menebak '
+                'pasien lain yang belum pernah dilihatnya, dan tebakannya dicocokkan dengan status aslinya.</div>', unsafe_allow_html=True)
+    with st.spinner("Melatih model, sekitar satu menit saat pertama kali dibuka..."):
+        f1, cm = model_rf(d)
+    st.markdown('<div class="sec">Hasil pengujian model Random Forest</div>', unsafe_allow_html=True)
+    baris([("Skor keseluruhan (macro-F1)", koma(f"{f1:.2f}"), "skala 0 sampai 1; menebak asal Diabetes untuk semua pasien hanya 0,30", TEAL)]
+          + [(f"Pasien {nm} yang berhasil dikenali", persen(cm[i, i] / cm[i].sum()), f"{cm[i, i]} dari {cm[i].sum()} pasien", w)
+             for i, (nm, w) in enumerate(zip(STATUS, WARNA))])
+    st.markdown('<div class="sec">Tebakan model dibandingkan status asli (confusion matrix)</div>', unsafe_allow_html=True)
+    cmdf = pd.DataFrame(cm, index=STATUS, columns=STATUS).stack().rename_axis(["asli", "prediksi"]).reset_index(name="jumlah")
+    dasar = alt.Chart(cmdf).encode(x=alt.X("prediksi:N", sort=STATUS, title="Tebakan model", axis=alt.Axis(labelAngle=0, labelFontSize=14, titleFontSize=13)),
+                                   y=alt.Y("asli:N", sort=STATUS, title="Status asli", axis=alt.Axis(labelFontSize=14, titleFontSize=13)))
+    benar = alt.datum.asli == alt.datum.prediksi
+    peta = dasar.mark_rect(stroke="white", strokeWidth=3).encode(color=alt.condition(
+        benar, alt.Color("jumlah:Q", scale=alt.Scale(range=["#9FC7D0", TEAL]), legend=None), alt.value("#F6D9D7")))
+    isi = dasar.mark_text(fontSize=22, fontWeight="bold").encode(
+        text="jumlah:Q", color=alt.condition(benar, alt.value("white"), alt.value(RED)))
+    st.altair_chart((peta + isi).properties(height=280).configure_view(strokeWidth=0), width="stretch")
+    st.markdown(f'<div class="info"><b>Cara membaca:</b> setiap baris adalah status asli pasien, setiap kolom adalah tebakan model. '
+                f'Kotak <b>biru tua</b> di diagonal adalah tebakan yang benar, kotak <b>merah muda</b> adalah tebakan yang salah.<br>'
+                f'<b>Contoh:</b> dari {cm[1].sum()} pasien Prediabetes, model mengenali {cm[1, 1]}, salah menebak {cm[1, 0]} sebagai '
+                f'Tidak Diabetes, dan {cm[1, 2]} sebagai Diabetes. Prediabetes paling sulit dikenali karena datanya hanya {cm[1].sum()} pasien.</div>',
+                unsafe_allow_html=True)
+    st.markdown('<p class="cat">Angka berasal dari satu putaran validasi silang 5 lipatan dan tidak terpengaruh filter; '
+                'selisih satu atau dua pasien antar komputer bisa terjadi. Model hanya alat bantu skrining, bukan pengganti diagnosis dokter.</p>',
+                unsafe_allow_html=True)
